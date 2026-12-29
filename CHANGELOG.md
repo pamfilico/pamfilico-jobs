@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+- `jobs.pulse(app=, task=)`: is the app's work moving, in every environment: workers online, what waits, what finished,
+  late schedules. `app`: another app this one starts runs of. `task`: also when that task last finished.
+- A failed run goes to Sentry when its last try is used up, in apps that already use `sentry_sdk` (tags: `jobs.task`,
+  `jobs.environment`, `jobs.run_id`). The worker catches every exception, so Sentry never saw one. At most one an hour
+  per task and exception type; `JOBS_SENTRY=0` switches it off.
+
 ## 0.2.5
 - `trigger(..., max_open=N)`: refuse the trigger when the client already has N open runs of the task.
   The server counts and queues under one lock (no race); the SDK raises `LimitReached` (409

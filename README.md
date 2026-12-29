@@ -184,6 +184,7 @@ jobs.wait(run.id, timeout=60)                      # long-polls; raise_on_failur
 jobs.runs(task="core.reports.*", status="failed", client_id="c1", limit=50)
 jobs.logs(run.id)                                  # queued, claimed, attempt_failed, retry_scheduled, done …
 jobs.cancel(run.id)                                # queued: now; running: the task sees ctx.cancelled()
+jobs.pulse()                       # is the work moving: workers, what waits, what finished, per environment
 jobs.purge(task="core.signals.run", client_id="c1")  # cancel every QUEUED run that matches; returns the count
 jobs.retry(run.id)                                 # a NEW run with retry_of = the old one
 ```
@@ -278,6 +279,12 @@ Three rules that keep it clean:
    never disagree for long.
 3. **The queue is jobs.** "How many are waiting?" is
    `len(jobs.runs(task="shop.search.run", client_id=cid, status="queued,running"))` — exact.
+
+
+### Failed runs in Sentry
+
+In an app that already uses `sentry_sdk`, a run that fails on its last try is sent to Sentry, with the tags `jobs.task`,
+`jobs.environment` and `jobs.run_id`; at most one an hour per task and exception type. `JOBS_SENTRY=0` switches it off.
 
 ## 5. Children and events: work across apps
 

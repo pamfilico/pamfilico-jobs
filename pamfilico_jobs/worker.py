@@ -30,6 +30,7 @@ from pamfilico_jobs import context as _ctx
 from pamfilico_jobs._version import __version__
 from pamfilico_jobs.context import Context
 from pamfilico_jobs.errors import Cancelled, ChildRunFailed, JobsError, JobsUnavailable, NonRetryable
+from pamfilico_jobs.sentry import tell_sentry
 
 logger = logging.getLogger("pamfilico_jobs.worker")
 
@@ -245,6 +246,9 @@ class Worker:
                 "retryable": not isinstance(exc, NonRetryable),
             }
             self._report(run_id, "fail", body, ctx)
+            is_last_try = isinstance(exc, NonRetryable) or ctx.attempt >= ctx.max_attempts
+            if is_last_try and not cancelled:
+                self._tell_sentry(exc, run)
             log = logger.info if cancelled else logger.warning
             log("%s %s attempt %s/%s %s: %s", run["task"], run_id, ctx.attempt, ctx.max_attempts,
                 "cancelled" if cancelled else "failed", exc)
@@ -255,6 +259,13 @@ class Worker:
             with self._lock:
                 self._active.pop(run_id, None)
             self._slot_freed.set()
+
+    @staticmethod
+    def _tell_sentry(exc: BaseException, run: dict) -> None:
+        try:
+            tell_sentry(exc, run)
+        except Exception as error:  # noqa: BLE001 - telling must never break the worker
+            logger.warning("could not tell Sentry about %s: %s", run["id"], error)
 
     def _heartbeat(self, run_id, token, ctx: Context, beat_now: threading.Event, done: threading.Event, interval: float):
         while not done.is_set():

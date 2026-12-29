@@ -371,6 +371,16 @@ class Jobs:
     def whoami(self) -> dict:
         return self.http.request("GET", "/whoami", attempts=3)["data"]
 
+    def pulse(self, app: str | None = None, task: str | None = None) -> dict:
+        """Is the work moving? ``{"app": "core", "at": …, "environments": [{"environment": "production", "paused",
+        "workers": […], "waiting", "oldest_waiting_at", "running", "done_last_hour", "failed_last_hour",
+        "last_finished_at", "waiting_by_task": […], "late_schedules": […]}, …]}``.
+
+        All the app's environments, whichever one the key works in. ``app``: another app this one starts runs of.
+        ``task``: each environment also says when that task last finished (``["task"]["last_done_at"]``)."""
+        params = {name: value for name, value in (("app", app), ("task", task)) if value}
+        return self.http.request("GET", "/pulse", params=params)["data"]
+
     def supports(self, feature: str) -> bool:
         """Does the jobs server you are talking to support ``feature``? e.g. ``"max_open"``.
 
